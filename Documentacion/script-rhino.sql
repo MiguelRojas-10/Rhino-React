@@ -83,7 +83,7 @@ CREATE TABLE empleado (
     ciudad VARCHAR(100) NOT NULL,
     fecha_nacimiento DATE NOT NULL,
     correo VARCHAR(80) NOT NULL,
-    contrasena VARCHAR(255) NOT NULL,
+    id_contrasena_empleado INT NOT NULL,
     salario DECIMAL(11, 2) NOT NULL,
     id_rol INT NOT NULL,
     id_sede INT NOT NULL,
@@ -91,7 +91,9 @@ CREATE TABLE empleado (
     id_estado_empleado INT NOT NULL,
     PRIMARY KEY (numero_documento),
     UNIQUE (correo),
+    UNIQUE (id_contrasena_empleado),
     FOREIGN KEY (id_tipo_documento) REFERENCES tipo_de_documento(id_tipo_documento),
+    FOREIGN KEY (id_contrasena_empleado) REFERENCES contrasena_empleado(id_contrasena_empleado),
     FOREIGN KEY (id_rol) REFERENCES rol(id_rol),
     FOREIGN KEY (id_sede) REFERENCES sede(id_sede),
     FOREIGN KEY (id_cargo) REFERENCES cargo(id_cargo),
@@ -153,14 +155,35 @@ CREATE TABLE usuario_ankor (
     ciudad VARCHAR(100) NOT NULL,
     fecha_nacimiento DATE NOT NULL,
     correo VARCHAR(80) NOT NULL,
-    contrasena VARCHAR(255) NOT NULL,
+    id_contrasena_usuario INT NOT NULL,
     PRIMARY KEY (id_usuario),
     UNIQUE (correo),
-    FOREIGN KEY (id_tipo_documento) REFERENCES tipo_de_documento(id_tipo_documento)
+    UNIQUE (id_contrasena_usuario),
+    FOREIGN KEY (id_tipo_documento) REFERENCES tipo_de_documento(id_tipo_documento),
+    FOREIGN KEY (id_contrasena_usuario) REFERENCES contrasena_usuario_ankor(id_contrasena_usuario)
 );
 
 -- ========================================================
--- 3. RECLUTAMIENTO Y SELECCI�N
+-- 2.5 Contraseñas (Auxilio Dios como encripto esto)
+-- ========================================================
+CREATE TABLE contrasena_empleado (
+    id_contrasena_empleado INT AUTO_INCREMENT NOT NULL,
+    empleado_documento VARCHAR(20) NOT NULL,
+    contrasena VARCHAR(255) NOT NULL,
+    PRIMARY KEY (id_contrasena_empleado),
+    UNIQUE (empleado_documento)
+);
+
+CREATE TABLE contrasena_usuario_ankor (
+    id_contrasena_usuario INT AUTO_INCREMENT NOT NULL,
+    id_usuario_ankor INT NOT NULL,
+    contrasena VARCHAR(255) NOT NULL,
+    PRIMARY KEY (id_contrasena_usuario),
+    UNIQUE (id_usuario_ankor)
+);
+
+-- ========================================================
+-- 3. RECLUTAMIENTO Y SELECCIÓN
 -- ========================================================
 
 CREATE TABLE postulante (
