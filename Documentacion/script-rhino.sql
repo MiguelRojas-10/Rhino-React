@@ -69,6 +69,28 @@ CREATE TABLE conceptos_nomina (
 );
 
 -- ========================================================
+-- 1.5 Contraseñas (Auxilio Dios como encripto esto)
+-- ========================================================
+CREATE TABLE contrasena_empleado (
+    id_contrasena_empleado INT AUTO_INCREMENT NOT NULL,
+    empleado_documento VARCHAR(20) NOT NULL,
+    salt VARCHAR(64) NOT NULL,
+    contrasena VARCHAR(255) NOT NULL,
+    PRIMARY KEY (id_contrasena_empleado),
+    UNIQUE (empleado_documento)
+);
+
+CREATE TABLE contrasena_usuario_ankor (
+    id_contrasena_usuario INT AUTO_INCREMENT NOT NULL,
+    id_usuario_ankor INT NOT NULL,
+    salt VARCHAR(64) NOT NULL,
+    contrasena VARCHAR(255) NOT NULL,
+    PRIMARY KEY (id_contrasena_usuario),
+    UNIQUE (id_usuario_ankor)
+);
+
+
+-- ========================================================
 -- 2. EMPLEADO Y TABLAS RELACIONADAS
 -- ========================================================
 
@@ -163,24 +185,6 @@ CREATE TABLE usuario_ankor (
     FOREIGN KEY (id_contrasena_usuario) REFERENCES contrasena_usuario_ankor(id_contrasena_usuario)
 );
 
--- ========================================================
--- 2.5 Contraseñas (Auxilio Dios como encripto esto)
--- ========================================================
-CREATE TABLE contrasena_empleado (
-    id_contrasena_empleado INT AUTO_INCREMENT NOT NULL,
-    empleado_documento VARCHAR(20) NOT NULL,
-    contrasena VARCHAR(255) NOT NULL,
-    PRIMARY KEY (id_contrasena_empleado),
-    UNIQUE (empleado_documento)
-);
-
-CREATE TABLE contrasena_usuario_ankor (
-    id_contrasena_usuario INT AUTO_INCREMENT NOT NULL,
-    id_usuario_ankor INT NOT NULL,
-    contrasena VARCHAR(255) NOT NULL,
-    PRIMARY KEY (id_contrasena_usuario),
-    UNIQUE (id_usuario_ankor)
-);
 
 -- ========================================================
 -- 3. RECLUTAMIENTO Y SELECCIÓN
@@ -332,15 +336,27 @@ INSERT INTO conceptos_nomina (nombre_concepto, tipo_concepto) VALUES
 ('Aporte a salud', 'Deduccion'),
 ('Aporte a pension', 'Deduccion');
 
-INSERT INTO empleado (numero_documento, id_tipo_documento, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
-                     direccion, ciudad, fecha_nacimiento, correo, contrasena, salario,
-                     id_rol, id_sede, id_cargo, id_estado_empleado) VALUES
-                     
-('1020304050', 1, 'Carlos', NULL, 'Perez', 'Gomez', 'Calle 10 # 5-20', 'Mosquera', '1990-03-15',
- 'carlos.perez@ankor.com', 'pass123', 2500000.00, 1, 1, 1, 1),
- 
-('1098765432', 1, 'Ana', 'Maria', 'Rodriguez', NULL, 'Carrera 7 # 12-45', 'Funza', '1993-08-22',
- 'ana.rodriguez@ankor.com', 'pass456', 2200000.00, 2, 1, 2, 1);
+INSERT INTO contrasena_empleado (empleado_documento, salt, contrasena) VALUES
+('1020304050', 's4lt_emp_1020304050_1', SHA2(CONCAT('s4lt_emp_1020304050_1', 'pass123'), 256)),
+('1098765432', 's4lt_emp_1098765432_2', SHA2(CONCAT('s4lt_emp_1098765432_2', 'pass456'), 256));
+
+INSERT INTO empleado (
+    numero_documento, id_tipo_documento, primer_nombre, segundo_nombre,
+    primer_apellido, segundo_apellido, direccion, ciudad, fecha_nacimiento,
+    correo, id_contrasena_empleado, salario, id_rol, id_sede, id_cargo, id_estado_empleado
+) VALUES
+(
+    '1020304050', 1, 'Carlos', NULL, 'Perez', 'Gomez',
+    'Calle 10 # 5-20', 'Mosquera', '1990-03-15', 'carlos.perez@ankor.com',
+    (SELECT id_contrasena_empleado FROM contrasena_empleado WHERE empleado_documento = '1020304050'),
+    2500000.00, 1, 1, 1, 1
+),
+(
+    '1098765432', 1, 'Ana', 'Maria', 'Rodriguez', NULL,
+    'Carrera 7 # 12-45', 'Funza', '1993-08-22', 'ana.rodriguez@ankor.com',
+    (SELECT id_contrasena_empleado FROM contrasena_empleado WHERE empleado_documento = '1098765432'),
+    2200000.00, 2, 1, 2, 1
+);
 
 INSERT INTO salario (id_salario, empleado_documento, salario) VALUES
 (1, '1020304050', 2500000.00),
@@ -364,10 +380,20 @@ INSERT INTO nomina (empleado_documento, id_concepto, valor_novedad) VALUES
 INSERT INTO publicaciones (empleado_documento, titulo, contenido) VALUES
 ('1098765432', 'Bienvenida', 'Bienvenidos al nuevo portal de talento humano de Ankor');
 
-INSERT INTO usuario_ankor (id_tipo_documento, documento, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
-                           direccion, ciudad, fecha_nacimiento, correo, contrasena) VALUES
-(1, '1122334455', 'Laura', NULL, 'Gutierrez', 'Mora', 'Calle 50 # 20-10', 'Bogota', '1998-11-02',
- 'laura.gutierrez@correo.com', 'pass789');
+INSERT INTO contrasena_usuario_ankor (id_usuario_ankor, salt, contrasena) VALUES
+(1, 's4lt_usr_ankor_1', SHA2(CONCAT('s4lt_usr_ankor_1', 'pass789'), 256));
+
+-- Usuario Ankor con su id_contrasena_usuario
+INSERT INTO usuario_ankor (
+    id_tipo_documento, documento, primer_nombre, segundo_nombre,
+    primer_apellido, segundo_apellido, direccion, ciudad, fecha_nacimiento,
+    correo, id_contrasena_usuario
+) VALUES
+(
+    1, '1122334455', 'Laura', NULL, 'Gutierrez', 'Mora',
+    'Calle 50 # 20-10', 'Bogota', '1998-11-02', 'laura.gutierrez@correo.com',
+    (SELECT id_contrasena_usuario FROM contrasena_usuario_ankor WHERE id_usuario_ankor = 1)
+);
 
 INSERT INTO postulante (documento_postulante, id_tipo_documento, nombre, informacion) VALUES
 ('9876543210', 1, 'Luis Fernando Torres', 'Ingeniero de Sistemas con 3 a�os de experiencia'),
@@ -439,7 +465,7 @@ SELECT
 FROM turno t
 JOIN empleado e ON t.empleado_documento = e.numero_documento;
 
--- 4. Postulantes, ofertas a las que aplican y estado de cada postulaci�n
+-- 4. Postulantes, ofertas a las que aplican y estado de cada postulación
 SELECT 
     p.nombre AS postulante,
     p.informacion AS perfil,
@@ -451,7 +477,7 @@ JOIN postulante p ON pos.documento_postulante = p.documento_postulante
 JOIN oferta_digital od ON pos.id_oferta = od.id_oferta
 JOIN estado_postulante ep ON pos.id_estado_postulante = ep.id_estado_postulante;
 
--- 5. Solicitudes con tipolog�a y estado (Modificada: JOIN directo)
+-- 5. Solicitudes con tipología y estado (Modificada: JOIN directo)
 SELECT 
     CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
     s.codigo_radicado,
@@ -498,7 +524,7 @@ SELECT
 FROM empleado
 WHERE correo LIKE '%@ankor.com';
 
--- 10. Salario m�nimo, m�ximo y promedio por cargo
+-- 10. Salario mínimo, máximo y promedio por cargo
 SELECT 
     c.descripcion AS cargo,
     MIN(e.salario) AS salario_minimo,
@@ -508,7 +534,7 @@ FROM cargo c
 JOIN empleado e ON e.id_cargo = c.id_cargo
 GROUP BY c.id_cargo, c.descripcion;
 
--- 11. Tipolog�as m�s solicitadas (Modificada: LEFT JOIN con solicitud)
+-- 11. Tipologías más solicitadas (Modificada: LEFT JOIN con solicitud)
 SELECT 
     t.nombre AS tipologia,
     COUNT(s.codigo_radicado) AS total_solicitudes
@@ -525,7 +551,7 @@ FROM postulante p
 LEFT JOIN postulacion pos ON pos.documento_postulante = p.documento_postulante
 WHERE pos.id_oferta IS NULL;
 
--- 13. Evaluaciones de desempe�o con sus criterios
+-- 13. Evaluaciones de desempeño con sus criterios
 SELECT 
     CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
     c.descripcion AS cargo,
@@ -541,7 +567,7 @@ JOIN empleado e ON ev.empleado_documento = e.numero_documento
 JOIN cargo c ON e.id_cargo = c.id_cargo
 LEFT JOIN criterio_evaluacion cr ON ev.id_evaluacion = cr.id_evaluacion;
 
--- 14. Total neto de n�mina por empleado (devengos menos deducciones)
+-- 14. Total neto de nómina por empleado (devengos menos deducciones)
 SELECT 
     CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
     SUM(n.valor_novedad) AS total_neto
@@ -549,7 +575,7 @@ FROM nomina n
 JOIN empleado e ON n.empleado_documento = e.numero_documento
 GROUP BY e.numero_documento, e.primer_nombre, e.primer_apellido;
 
--- 15. Empleados con sus tel�fonos y estudios
+-- 15. Empleados con sus teléfonos y estudios
 SELECT 
     CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
     GROUP_CONCAT(DISTINCT t.numero_telefono SEPARATOR ', ') AS telefonos,
@@ -559,10 +585,8 @@ LEFT JOIN telefonos_empleado t ON t.empleado_documento = e.numero_documento
 LEFT JOIN estudios_empleado es ON es.empleado_documento = e.numero_documento
 GROUP BY e.numero_documento, e.primer_nombre, e.primer_apellido;
 
--- Nota: La consulta anterior de "Solicitudes con m�s de una tipolog�a" (antigua query 16) 
--- se elimina ya que la relaci�n 1:N impide que una solicitud tenga m�ltiples tipolog�as.
 
--- 16. Postulantes que aplicaron a m�s de una oferta
+-- 16. Postulantes que aplicaron a más de una oferta
 SELECT 
     p.nombre,
     COUNT(pos.id_oferta) AS total_ofertas
@@ -579,7 +603,7 @@ FROM empleado
 WHERE salario > (SELECT AVG(salario) FROM empleado)
 ORDER BY salario DESC;
 
--- 18. Ranking de evaluaciones de desempe�o por sede (requiere MySQL 8+)
+-- 18. Ranking de evaluaciones de desempeño por sede (requiere MySQL 8+)
 SELECT 
     s.nombre AS sede,
     CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
@@ -597,7 +621,7 @@ WHERE NOT EXISTS (
     SELECT 1 FROM incidencia i WHERE i.empleado_documento = e.numero_documento
 );
 
--- 20. Empleados con m�s incidencias y su gravedad promedio
+-- 20. Empleados con más incidencias y su gravedad promedio
 SELECT 
     CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
     COUNT(i.codigo_sancion) AS total_incidencias,
@@ -635,7 +659,7 @@ SELECT
 FROM empleado
 ORDER BY edad DESC;
 
--- 24. Ofertas con el n�mero de postulantes (incluye ofertas sin postulantes)
+-- 24. Ofertas con el número de postulantes (incluye ofertas sin postulantes)
 SELECT 
     od.id_oferta,
     od.titulo_cargo,
@@ -647,7 +671,7 @@ LEFT JOIN postulacion pos ON pos.id_oferta = od.id_oferta
 GROUP BY od.id_oferta, od.titulo_cargo, s.nombre
 ORDER BY total_postulantes DESC;
 
--- 25. Solicitudes pendientes y d�as transcurridos desde que se radicaron
+-- 25. Solicitudes pendientes y días transcurridos desde que se radicaron
 SELECT 
     s.codigo_radicado,
     CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
@@ -659,7 +683,7 @@ JOIN estado_solicitud es ON s.id_estado_solicitud = es.id_estado_solicitud
 WHERE es.estado = 'Pendiente'
 ORDER BY dias_en_espera DESC;
 
--- 26. Empleados que a�n no tienen evaluaci�n de desempe�o
+-- 26. Empleados que aún no tienen evaluación de desempeño
 SELECT 
     CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
     c.descripcion AS cargo
@@ -668,7 +692,7 @@ JOIN cargo c ON e.id_cargo = c.id_cargo
 LEFT JOIN evaluacion_desempeno ev ON ev.empleado_documento = e.numero_documento
 WHERE ev.id_evaluacion IS NULL;
 
--- 27. Resumen por sede: empleados, salario promedio, incidencias y puntaje promedio de evaluaci�n
+-- 27. Resumen por sede: empleados, salario promedio, incidencias y puntaje promedio de evaluación
 SELECT 
     s.nombre AS sede,
     (SELECT COUNT(*) FROM empleado e WHERE e.id_sede = s.id_sede) AS total_empleados,
@@ -681,7 +705,21 @@ SELECT
         WHERE e.id_sede = s.id_sede) AS puntaje_promedio
 FROM sede s;
 
--- 28. Vista de info personal del empleado con su sede, cargo y estado actual
+
+
+-- 28. Ver hashes guardados de empleados
+SELECT 
+    e.numero_documento,
+    CONCAT_WS(' ', e.primer_nombre, e.primer_apellido) AS empleado,
+    e.correo,
+    ce.contrasena AS hash_sha256
+FROM empleado e
+JOIN contrasena_empleado ce ON e.id_contrasena_empleado = ce.id_contrasena_empleado;
+  
+  
+  
+  
+-- 29. Vista de info personal del empleado con su sede, cargo y estado actual
 CREATE VIEW vw_empleado_resumen AS
 SELECT 
     e.numero_documento,
@@ -699,7 +737,7 @@ JOIN estado_empleado es ON e.id_estado_empleado = es.id_estado_empleado;
 -- Pa ver la vista
 (SELECT * FROM vw_empleado_resumen);
 
--- 29. Vista para mostrar las solicitudes del empleado con su tipolog�a y estado de la solicitud.
+-- 30. Vista para mostrar las solicitudes del empleado con su tipolog�a y estado de la solicitud.
 CREATE VIEW vw_solicitudes_detalle AS
 SELECT 
     s.codigo_radicado,
@@ -714,7 +752,7 @@ JOIN empleado e ON s.empleado_documento = e.numero_documento
 JOIN tipologia t ON s.id_tipologia = t.id_tipologia
 JOIN estado_solicitud es ON s.id_estado_solicitud = es.id_estado_solicitud;
 
--- 30. Consulta a la vista para ver todas las solicitudes que est�n pendientes (solo hay una auxilio)
+--  Consulta a la vista para ver todas las solicitudes que est�n pendientes (solo hay una auxilio)
 SELECT * FROM vw_solicitudes_detalle;
 
 -- 31. Procedimiento almacenado para registrar una nueva solicitud y su fecha (el estado pendiente ser�a id 1)
@@ -751,7 +789,7 @@ END //
 
 DELIMITER ;
 
--- 32. Ejemplo de como registrar algo usando el procedimiento almacenado anterior
+--  Ejemplo de como registrar algo usando el procedimiento almacenado anterior
 CALL sp_registrar_solicitud('RAD02', 'Cita m�dica general', 'incapacidad.pdf', '1020304050', 2);
 
 -- SELECT * FROM solicitud
